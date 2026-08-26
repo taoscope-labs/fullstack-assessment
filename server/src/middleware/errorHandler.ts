@@ -8,7 +8,7 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
       error: { code: err.code, message: err.message, details: err.details },
     });
   }
-
+  console.log("============");
   logger.error("unhandled_error", err instanceof Error ? { message: err.message, stack: err.stack } : err);
   return res.status(500).json({
     error: { code: "INTERNAL", message: "Unexpected server error" },
