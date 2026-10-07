@@ -36,6 +36,28 @@ Style and structure are scored inside all three buckets. Copy-pasted AI output t
 
 The app boots and login works. Almost everything else is a stub or a trap.
 
+### MongoDB DNS + socket reconnect (this branch) ★
+
+Shipment live events use MongoDB. The starter connection is **basic on purpose** and fails on common device/network setups.
+
+Read:
+
+- `server/src/db/mongo.ts` — driver connect
+- `server/src/db/mongoSocket.ts` — raw TCP “socket method”
+- `server/src/realtime/index.ts` — Socket.IO + change stream
+- `frontend/src/features/realtime/` — browser client
+
+Typical symptoms (they will not all appear on every laptop):
+
+- DNS / SRV: `mongodb+srv://` host lookup fails on some resolvers, VPNs, Docker, or corporate DNS
+- Address family: IPv6-only or IPv6-first lookup times out where IPv4 would work (and the reverse on some hosts)
+- Timeouts too short for high-latency networks; Atlas TLS/SRV vs `mongodb://host:27017` mixed incorrectly
+- After Wi-Fi sleep, VPN flap, or an Atlas idle drop, the TCP socket either never returns or reconnects in a tight loop
+- Change stream is attached once and dies with the socket; Socket.IO still looks “connected”
+- Browser client has `reconnection: false`, so a single blip kills live updates until a full page reload
+
+**Required:** harden this so Mongo + realtime work across devices and network conditions. Health (`GET /api/health`) must report driver and socket honestly. Keep the HTTP API available when Mongo is down (degraded mode) unless you document a hard dependency. Put the URI shape, options, and how you tested (local, Atlas, VPN off/on) in `NOTES.md`.
+
 ### Contract drift (compatibility)
 
 Treat these as bugs, not documentation:
@@ -64,7 +86,7 @@ Treat these as bugs, not documentation:
 - Refresh tokens are not hashed at rest.
 - CORS origin is a single string; no helmet / CSP / body-size story beyond 2mb JSON.
 - Webhooks have a placeholder secret and no signature scheme.
-- Realtime module is a no-op.
+- Realtime is wired (Socket.IO + Mongo) but DNS, address family, and reconnect are unreliable across networks.
 - Async route handlers are not uniformly wrapped (`asyncHandler` exists only on auth). Unhandled promise rejections will occur on stub endpoints.
 - Route order bugs: `GET /api/shipments/track/:trackingNo` is registered **after** `GET /:id`; `GET /api/audit/export` is after `/:id`.
 
@@ -246,7 +268,16 @@ Work top-down inside a stream if you can. **Must-attempt** items are marked ★.
 - Implement throughput, SLA, inventory value, driver utilization with SQL aggregations (not JS over full tables).
 - Async export: `POST /reports/export` → job id → poll/download.
 
-#### B12. Data layer
+#### B12. MongoDB connectivity ★
+- Review the current Mongo driver and raw-socket settings; do not assume they are correct.
+- Support both `mongodb://` (standalone/local) and `mongodb+srv://` (Atlas) without device-specific DNS failures.
+- Handle IPv4 and IPv6 (do not pin a single address family). Set timeouts and pool size for real networks, not a lab LAN only.
+- Replace the naive TCP reconnect loop with backoff, a retry cap or jitter, and clean socket teardown. Enable keepalive where NAT/VPN would otherwise drop the session.
+- If you keep a change stream: resume after reconnect (resume token). Do not leak streams per Socket.IO client.
+- Socket.IO (and the browser client) must reconnect after a drop and resubscribe; show live vs degraded state in the UI.
+- Do not crash or hang `npm run dev` when Mongo is unreachable.
+
+#### B13. Data layer
 - Turn `foreign_keys` on; add FKs and indexes (`orders.customer_id`, `orders.status`, `shipments.tracking_no`, `inventory_items(warehouse_id,product_id)`, `audit_logs.created_at`).
 - Seed script that can generate **N** orders (10k+) for perf work.
 - Optional: extract repositories so services do not talk SQL directly.
@@ -292,6 +323,7 @@ Work top-down inside a stream if you can. **Must-attempt** items are marked ★.
 - Health/ready used honestly; metrics that a reviewer can scrape.
 - Graceful shutdown.
 - Wrap all async handlers so 501s become JSON, not crashes.
+- Mongo health must not lie: `down` while reconnecting, `up` only after a successful ping. No reconnect storm in logs.
 
 ---
 
@@ -313,14 +345,15 @@ Work top-down inside a stream if you can. **Must-attempt** items are marked ★.
 
 If time is short, this order maximizes score:
 
-1. Unify error + list + enum contracts; fix the API client and types. (C, 40%)
-2. Real RBAC + refresh tokens. (B + C)
-3. Orders create/list/detail + pagination + indexes. (A + B + C)
-4. Inventory adjust with version + allocate-on-order. (B + C)
-5. Rebuild orders/inventory/dashboard UI so humans can use them. (A)
-6. Shipments timeline + one realtime or polling path. (A + B)
-7. Measure list performance; write numbers down. (C)
-8. Anything else you still have energy for.
+1. Harden MongoDB + Socket.IO so connect/reconnect works off a single network. (B12, C)
+2. Unify error + list + enum contracts; fix the API client and types. (C, 40%)
+3. Real RBAC + refresh tokens. (B + C)
+4. Orders create/list/detail + pagination + indexes. (A + B + C)
+5. Inventory adjust with version + allocate-on-order. (B + C)
+6. Rebuild orders/inventory/dashboard UI so humans can use them. (A)
+7. Shipments timeline + live events on the hardened Mongo path. (A + B)
+8. Measure list performance; write numbers down. (C)
+9. Anything else you still have energy for.
 
 ---
 

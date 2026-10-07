@@ -17,4 +17,8 @@ export const env = {
   uploadDir: process.env.UPLOAD_DIR ?? "./uploads",
   rateLimitWindowMs: Number(process.env.RATE_LIMIT_WINDOW_MS ?? 60_000),
   rateLimitMax: Number(process.env.RATE_LIMIT_MAX ?? 120),
+  mongoUri: process.env.MONGODB_URI ?? "mongodb://127.0.0.1:27017/meridian",
+  mongoDbName: process.env.MONGODB_DB ?? "meridian",
+  mongoSocketHost: process.env.MONGODB_SOCKET_HOST ?? "127.0.0.1",
+  mongoSocketPort: Number(process.env.MONGODB_SOCKET_PORT ?? 27017),
 };

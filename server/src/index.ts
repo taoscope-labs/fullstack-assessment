@@ -1,5 +1,7 @@
 import { createApp } from "./app.js";
 import { env } from "./config/env.js";
+import { connectMongo } from "./db/mongo.js";
+import { connectMongoSocket } from "./db/mongoSocket.js";
 import { seed } from "./db/seed.js";
 import { attachRealtime } from "./realtime/index.js";
 import { logger } from "./utils/logger.js";
@@ -12,3 +14,5 @@ const server = app.listen(env.port, () => {
 });
 
 attachRealtime(server);
+connectMongoSocket();
+void connectMongo().catch(() => undefined);

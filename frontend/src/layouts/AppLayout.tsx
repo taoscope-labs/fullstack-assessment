@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { LiveStatus } from "../features/realtime/LiveStatus";
 
 const links = [
   { to: "/", label: "Dashboard" },
@@ -42,6 +43,7 @@ export function AppLayout() {
         <header className="topbar">
           <h1>Operations</h1>
           <div className="topbar-meta">
+            <LiveStatus />
             <span>{user?.email}</span>
             <button className="btn" type="button" onClick={logout}>
               Sign out

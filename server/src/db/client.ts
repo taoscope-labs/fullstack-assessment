@@ -46,8 +46,10 @@ class DbFacade {
 export const db = new DbFacade();
 
 export function migrate() {
-  const sql = fs.readFileSync(path.join(__dirname, "schema.sql"), "utf8");
-  db.exec(sql);
+  const nearby = path.join(__dirname, "schema.sql");
+  const fromSrc = path.join(__dirname, "../../src/db/schema.sql");
+  const sqlPath = fs.existsSync(nearby) ? nearby : fromSrc;
+  db.exec(fs.readFileSync(sqlPath, "utf8"));
 }
 
 export function nowIso() {

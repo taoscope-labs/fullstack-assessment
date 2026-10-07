@@ -11,6 +11,7 @@ Internal operations platform for a fictional 3PL (third-party logistics) company
 | Backend | Node.js 22+, Express, TypeScript, SQLite (`node:sqlite`) |
 | Frontend | React 18, Vite, TypeScript, React Router |
 | Auth | JWT (access + refresh stubs) |
+| Realtime / events | MongoDB driver + raw TCP socket + Socket.IO (starter connection is incomplete) |
 
 Requires **Node.js 22+** (the API uses the built-in `node:sqlite` module).
 
@@ -20,9 +21,13 @@ npm run db:reset
 npm run dev
 ```
 
+`npm run setup` runs install and database seed in one step. `npm run build` compiles the API (`server/dist`) and the web app (`frontend/dist`).
+
 - API: `http://localhost:4000`
 - Web: `http://localhost:5173`
-- Health: `GET http://localhost:4000/api/health`
+- Health: `GET http://localhost:4000/api/health` (includes Mongo driver/socket status)
+
+SQLite is the operational store so the HTTP API still boots if Mongo is down. Live shipment events go through Mongo + Socket.IO — that path is a known weak point; see [task.md](./task.md).
 
 ### Seed accounts
 
